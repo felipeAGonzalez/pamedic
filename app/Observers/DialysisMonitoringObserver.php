@@ -16,7 +16,7 @@ class DialysisMonitoringObserver
     {
         if ($dialysisMonitoring->wasChanged('date_hour')) {
             app(TransHemodialysisScheduleService::class)
-                ->syncForPatient($dialysisMonitoring->patient_id);
+                ->syncForPatient($dialysisMonitoring->patient_id, $dialysisMonitoring->getRawOriginal('date_hour'));
         }
     }
 }

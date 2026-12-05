@@ -622,13 +622,14 @@ class TreatmentController extends Controller
         if (!$dialysisMonitoring) {
             return redirect()->route('treatment.index')->with('Error', 'Primero debe llenar el monitoreo de diálisis');
         }
-        $transHemodialysis = TransHemodialysis::where([
+        $scheduleService = app(TransHemodialysisScheduleService::class);
+        $transHemodialysis = $scheduleService->inSessionOrder(TransHemodialysis::where([
             'patient_id' => $id,
             'history' => 0,
-        ])->orderBy('time')->orderBy('id')->get();
+        ]), Carbon::parse($dialysisMonitoring->date_hour))->get();
 
         if ($transHemodialysis->isEmpty()) {
-            $transHemodialysis = app(TransHemodialysisScheduleService::class)->syncForPatient($id);
+            $transHemodialysis = $scheduleService->syncForPatient($id);
         }
 
         return view('treatment.formTransH', compact('transHemodialysis','patient'));

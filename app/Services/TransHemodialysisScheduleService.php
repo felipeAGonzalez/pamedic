@@ -11,9 +11,15 @@ use Illuminate\Support\Facades\DB;
 
 class TransHemodialysisScheduleService
 {
-    public function syncForPatient(int $patientId): Collection
+    public function inSessionOrder($query, Carbon $start)
     {
-        return DB::transaction(function () use ($patientId) {
+        return $query->orderByRaw('CASE WHEN time < ? THEN 1 ELSE 0 END', [$start->format('H:i:s')])
+            ->orderBy('time')->orderBy('id');
+    }
+
+    public function syncForPatient(int $patientId, ?string $previousStart = null): Collection
+    {
+        return DB::transaction(function () use ($patientId, $previousStart) {
             $prescription = DialysisPrescription::where([
                 'patient_id' => $patientId,
                 'history' => 0,
@@ -39,14 +45,16 @@ class TransHemodialysisScheduleService
                 $offsets[] = $duration;
             }
 
-            $records = TransHemodialysis::where([
+            $startTime = Carbon::parse($monitoring->date_hour);
+            $query = TransHemodialysis::where([
                 'patient_id' => $patientId,
                 'history' => 0,
-            ])->orderBy('time')->orderBy('id')->lockForUpdate()->get();
+            ]);
+            $records = $this->inSessionOrder(clone $query, $previousStart ? Carbon::parse($previousStart) : $startTime)
+                ->lockForUpdate()->get();
 
             $records->slice(count($offsets))->each->delete();
             $records = $records->take(count($offsets))->values();
-            $startTime = Carbon::parse($monitoring->date_hour);
             $totalUltrafiltration = (float) $prescription->schedule_ultrafilter;
 
             foreach ($offsets as $index => $offset) {
@@ -78,10 +86,7 @@ class TransHemodialysisScheduleService
                 ]));
             }
 
-            return TransHemodialysis::where([
-                'patient_id' => $patientId,
-                'history' => 0,
-            ])->orderBy('time')->orderBy('id')->get();
+            return $this->inSessionOrder($query, $startTime)->get();
         }, 3);
     }
 }

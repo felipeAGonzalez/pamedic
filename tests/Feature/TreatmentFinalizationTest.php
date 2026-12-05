@@ -500,23 +500,30 @@ class TreatmentFinalizationTest extends TestCase
         ]);
         DialysisMonitoring::create([
             'patient_id' => $patient->id,
-            'date_hour' => '2026-08-18 06:00:00',
+            'date_hour' => '2026-08-18 22:00:00',
             'history' => 0,
         ]);
         $record = TransHemodialysis::create([
             'patient_id' => $patient->id,
-            'time' => '06:15:00',
+            'time' => '22:15:00',
             'arterial_pressure' => '120/80',
             'ultrafiltration' => 175,
+            'history' => 0,
+        ]);
+        TransHemodialysis::create([
+            'patient_id' => $patient->id,
+            'time' => '00:00:00',
+            'arterial_pressure' => '120/80',
             'history' => 0,
         ]);
 
         $this->actingAs($nurse)
             ->get(route('treatment.createTransHemo', $patient->id))
-            ->assertOk();
+            ->assertOk()
+            ->assertSeeInOrder(['value="22:15"', 'value="00:00"'], false);
 
-        $this->assertSame(1, TransHemodialysis::where('patient_id', $patient->id)->count());
-        $this->assertSame('06:15:00', $record->fresh()->time);
+        $this->assertSame(2, TransHemodialysis::where('patient_id', $patient->id)->count());
+        $this->assertSame('22:15:00', $record->fresh()->time);
         $this->assertSame(175, (int) $record->fresh()->ultrafiltration);
     }
 
