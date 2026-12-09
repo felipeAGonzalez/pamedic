@@ -14,6 +14,8 @@ class PatientScheduleSlot extends Model
         'active',
         'created_by',
         'updated_by',
+        'attendance_mode',
+        'dialyzer_use',
     ];
 
     protected $casts = [

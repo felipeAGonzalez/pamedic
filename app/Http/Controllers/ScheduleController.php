@@ -317,6 +317,7 @@ class ScheduleController extends Controller
                 if (isset($data['attendance_mode'], $data['dialyzer_use'])) {
                     $preferences = array_intersect_key($data, array_flip(['attendance_mode', 'dialyzer_use']));
                     $record->update($preferences);
+                    $habitualSchedule?->update($preferences);
                 }
 
                 ActivePatient::create([
@@ -347,6 +348,56 @@ class ScheduleController extends Controller
 
             throw $exception;
         }
+    }
+
+    public function updateAppointmentPreferences(Request $request, $id)
+    {
+        $data = $request->validate([
+            'attendance_mode' => ['required', 'in:insured,private'],
+            'dialyzer_use' => ['required', 'in:reusable,disposable'],
+            'save_as_habitual' => ['sometimes', 'boolean'],
+        ]);
+
+        $record = DB::transaction(function () use ($request, $id, $data) {
+            $record = SchedulePatients::whereKey($id)->lockForUpdate()->firstOrFail();
+            $preferences = [
+                'attendance_mode' => $data['attendance_mode'],
+                'dialyzer_use' => $data['dialyzer_use'],
+            ];
+
+            if ($request->boolean('save_as_habitual')) {
+                $slot = PatientScheduleSlot::where('patient_id', $record->patient_id)
+                    ->where('weekday', $record->date->isoWeekday())
+                    ->where('active', true)->lockForUpdate()->first();
+
+                if (! $slot) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'save_as_habitual' => 'Este paciente no tiene un lugar habitual para ese día. Guarda el cambio solo para esta cita o establece primero su lugar habitual.',
+                    ]);
+                }
+
+                $slot->update($preferences + ['updated_by' => $request->user()->id]);
+            }
+
+            $record->update($preferences);
+
+            return $record;
+        }, 3);
+
+        $message = $request->boolean('save_as_habitual')
+            ? 'Preferencias guardadas en esta cita y en el horario habitual.'
+            : 'Preferencias de la cita guardadas correctamente.';
+        if ($request->expectsJson()) {
+            $record->load(['patient', 'habitualSchedule']);
+            $this->attachVascularAccess(collect([$record]));
+
+            return response()->json([
+                'message' => $message,
+                'html' => view('schedule.partials.patient-card', ['record' => $record, 'canEdit' => true])->render(),
+            ]);
+        }
+
+        return back()->with('success', $message);
     }
 
     public function sealHabitualSchedule(Request $request, int $year, int $week)
@@ -406,6 +457,8 @@ class ScheduleController extends Controller
                     'active' => true,
                     'created_by' => $request->user()->id,
                     'updated_by' => $request->user()->id,
+                    'attendance_mode' => $record->attendance_mode,
+                    'dialyzer_use' => $record->dialyzer_use,
                 ]);
                 $record->patient_schedule_slot_id = $slot->id;
                 $record->is_temporary = false;
@@ -930,6 +983,8 @@ class ScheduleController extends Controller
                 'clone_batch_id',
                 'patient_schedule_slot_id',
                 'is_temporary',
+                'attendance_mode',
+                'dialyzer_use',
             ])
             ->map(function ($record) {
                 return [
@@ -943,7 +998,7 @@ class ScheduleController extends Controller
                     'clone_batch_id' => $record->clone_batch_id ? (int) $record->clone_batch_id : null,
                     'patient_schedule_slot_id' => $record->patient_schedule_slot_id ? (int) $record->patient_schedule_slot_id : null,
                     'is_temporary' => (bool) $record->is_temporary,
-                ];
+                ] + array_filter($record->only(['attendance_mode', 'dialyzer_use']), fn ($value) => $value !== null);
             })
             ->values()
             ->all();
@@ -1042,6 +1097,8 @@ class ScheduleController extends Controller
                         'clone_batch_id' => $batch->id,
                         'patient_schedule_slot_id' => $fromHabitualSchedule ? $record->id : null,
                         'is_temporary' => false,
+                        'attendance_mode' => $record->attendance_mode,
+                        'dialyzer_use' => $record->dialyzer_use,
                     ]);
 
                     if ($clonedRecord->wasRecentlyCreated) {

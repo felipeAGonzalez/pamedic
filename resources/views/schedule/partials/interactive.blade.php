@@ -294,6 +294,56 @@
             }
 
             document.addEventListener('submit', async function (event) {
+                const form = event.target.closest('.schedule-preferences-form');
+                if (! form) return;
+
+                event.preventDefault();
+                const button = form.querySelector('button[type="submit"]');
+                if (button.disabled) return;
+
+                button.disabled = true;
+                const card = form.closest('.schedule-patient-card');
+                const errorMessage = form.querySelector('.schedule-preferences-error');
+                errorMessage.textContent = '';
+                try {
+                    const response = await fetch(form.action, {
+                        method: 'PATCH',
+                        credentials: 'same-origin',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken
+                        },
+                        body: JSON.stringify({
+                            attendance_mode: form.elements.attendance_mode.value,
+                            dialyzer_use: form.elements.dialyzer_use.value,
+                            save_as_habitual: form.elements.save_as_habitual.checked
+                        })
+                    });
+                    const data = await responseData(response);
+                    if (! response.ok || ! data.html) {
+                        throw new Error(Object.values(data.errors || {}).flat()[0] || data.message || 'No fue posible guardar la cita.');
+                    }
+
+                    const template = document.createElement('template');
+                    template.innerHTML = data.html.trim();
+                    const updated = template.content.firstElementChild;
+                    if (! updated?.matches('.schedule-patient-card') || updated.dataset.recordId !== card.dataset.recordId) {
+                        throw new Error('No fue posible actualizar la tarjeta.');
+                    }
+
+                    updated.querySelector('details').open = true;
+                    card.replaceWith(updated);
+                    updated.querySelector('.schedule-preferences-form button[type="submit"]').focus({preventScroll: true});
+                    showFeedback(data.message);
+                } catch (error) {
+                    errorMessage.textContent = error.message;
+                } finally {
+                    button.disabled = false;
+                }
+            });
+
+            document.addEventListener('submit', async function (event) {
                 const form = event.target.closest('.schedule-habitual-form');
                 if (! form) {
                     return;

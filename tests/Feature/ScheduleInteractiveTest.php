@@ -531,6 +531,32 @@ class ScheduleInteractiveTest extends TestCase
         $this->assertSame($slot->id, $current->fresh()->patient_schedule_slot_id);
     }
 
+    public function test_receptionist_can_edit_appointment_preferences_and_keep_habitual_defaults(): void
+    {
+        $patient = $this->patient();
+        $record = $this->scheduled($patient, $this->schedule(), $this->machine('1'), '2026-08-17');
+        $url = route('schedule.updateAppointmentPreferences', $record->id);
+        $habitual = ['attendance_mode' => 'insured', 'dialyzer_use' => 'reusable'];
+        $exception = ['attendance_mode' => 'private', 'dialyzer_use' => 'disposable'];
+
+        $this->actingAs($this->user('NURSE'))->patchJson($url, $habitual)->assertForbidden();
+        $this->actingAs($this->user('RECEPCIONIST'))
+            ->post(route('schedule.sealHabitual', [2026, 34]))->assertSessionHas('success');
+        $this->patchJson($url, $habitual + ['save_as_habitual' => true])->assertOk()
+            ->assertJsonPath('message', 'Preferencias guardadas en esta cita y en el horario habitual.');
+        $response = $this->patchJson($url, $exception)->assertOk()
+            ->assertJsonPath('message', 'Preferencias de la cita guardadas correctamente.');
+        $this->assertStringContainsString('data-record-id="'.$record->id.'"', $response->json('html'));
+
+        $this->assertDatabaseHas('schedules_patient', ['id' => $record->id] + $exception);
+        $this->assertDatabaseHas('patient_schedule_slots', ['patient_id' => $patient->id] + $habitual);
+
+        $this->post(route('schedule.cloneWeek'), ['year' => 2026, 'week' => 34])
+            ->assertSessionHas('success');
+        $cloned = SchedulePatients::where('patient_id', $patient->id)->whereDate('date', '2026-08-24')->firstOrFail();
+        $this->assertSame($habitual, $cloned->only(array_keys($habitual)));
+    }
+
     public function test_temporary_patient_is_not_carried_to_next_week(): void
     {
         $receptionist = $this->user('RECEPCIONIST');
@@ -761,12 +787,15 @@ class ScheduleInteractiveTest extends TestCase
             $table->unsignedBigInteger('patient_schedule_slot_id')->nullable();
             $table->boolean('is_temporary')->default(false);
             $table->string('attendance_mode')->nullable();
+            $table->string('dialyzer_use')->nullable();
             $table->timestamps();
             $table->softDeletes();
         });
 
         Schema::create('patient_schedule_slots', function (Blueprint $table) {
             $table->id();
+            $table->string('attendance_mode')->nullable();
+            $table->string('dialyzer_use')->nullable();
             $table->unsignedBigInteger('patient_id');
             $table->unsignedTinyInteger('weekday');
             $table->unsignedBigInteger('schedules_id');

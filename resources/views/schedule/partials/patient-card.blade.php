@@ -68,4 +68,29 @@
             </div>
         @endif
     </div>
+    @if ($canEdit && in_array(auth()->user()->position, ['RECEPCIONIST', 'ROOT'], true))
+        <details class="mt-1">
+            <summary class="small text-primary">Editar cita</summary>
+            <form method="POST" action="{{ route('schedule.updateAppointmentPreferences', $record->id) }}" class="schedule-preferences-form d-grid gap-1 mt-1">
+                @csrf
+                @method('PATCH')
+                <select name="attendance_mode" class="form-select form-select-sm" aria-label="Modalidad de atención" required>
+                    <option value="">Modalidad de atención</option>
+                    <option value="insured" @selected($record->attendance_mode === 'insured')>Con derechohabiencia</option>
+                    <option value="private" @selected($record->attendance_mode === 'private')>Particular</option>
+                </select>
+                <select name="dialyzer_use" class="form-select form-select-sm" aria-label="Dializador" required>
+                    <option value="">Dializador</option>
+                    <option value="reusable" @selected($record->dialyzer_use === 'reusable')>Reutilizable</option>
+                    <option value="disposable" @selected($record->dialyzer_use === 'disposable')>Desechable</option>
+                </select>
+                <label class="small">
+                    <input type="checkbox" name="save_as_habitual" value="1">
+                    Guardar también en el horario habitual
+                </label>
+                <button type="submit" class="btn btn-outline-primary btn-sm">Guardar</button>
+                <small class="schedule-preferences-error text-danger" role="alert"></small>
+            </form>
+        </details>
+    @endif
 </div>

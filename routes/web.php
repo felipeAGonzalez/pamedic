@@ -76,6 +76,8 @@ Route::group(['middleware'=>['auth', 'receptionist.scope']],function () {
             Route::post('/schedule/{year}/{week}/seal', [ScheduleController::class, 'sealHabitualSchedule'])->name('schedule.sealHabitual');
             Route::patch('/schedule/{id}/move', [ScheduleController::class, 'movePatient'])->name('schedule.move');
             Route::patch('/schedule/{id}/habitual', [ScheduleController::class, 'makeHabitual'])->name('schedule.makeHabitual');
+            Route::patch('/schedule/{id}/preferences', [ScheduleController::class, 'updateAppointmentPreferences'])
+                ->middleware('position:RECEPCIONIST,ROOT')->name('schedule.updateAppointmentPreferences');
             Route::delete('/schedule/{id}/permanent', [ScheduleController::class, 'permanentDestroy'])->name('schedule.permanentDestroy');
             Route::delete('/schedule/clone-week/{batch}/undo', [ScheduleController::class, 'undoCloneWeek'])->name('schedule.undoCloneWeek');
             Route::post('/schedule', [ScheduleController::class, 'store'])->name('schedule.store');
