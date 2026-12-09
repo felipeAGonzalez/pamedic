@@ -12,13 +12,16 @@ use Tests\TestCase;
 
 class ReceptionistAccessTest extends TestCase
 {
-    public function test_receptionist_can_use_every_schedule_route(): void
+    public function test_receptionist_can_use_schedule_and_patient_routes(): void
     {
         $allowedRoutes = [
             'schedule.index', 'schedule.create', 'schedule.search', 'schedule.store',
             'schedule.show', 'schedule.edit', 'schedule.update', 'schedule.destroy',
             'schedule.cloneWeek', 'schedule.pdf',
             'schedule.sealHabitual', 'schedule.makeHabitual',
+            'patients.create', 'patients.store',
+            'patients.index', 'patients.search', 'patients.show', 'patients.edit',
+            'patients.update', 'patients.destroy', 'patients.photo', 'patients.show.photo',
         ];
 
         foreach ($allowedRoutes as $routeName) {
@@ -34,7 +37,7 @@ class ReceptionistAccessTest extends TestCase
     public function test_receptionist_cannot_access_other_modules_directly(): void
     {
         $forbiddenRoutes = [
-            'patients.index', 'supplies.index', 'edit.index', 'users.index',
+            'supplies.index', 'edit.index', 'users.index',
             'medicines.index', 'machines.index', 'print.index',
             'attendance.index', 'attendance.search', 'attendance.register',
             'attendance.attendanceSchedule', 'attendance.searchSchedule',
@@ -54,12 +57,13 @@ class ReceptionistAccessTest extends TestCase
         }
     }
 
-    public function test_receptionist_menu_only_shows_schedule(): void
+    public function test_receptionist_menu_shows_schedule_and_patients(): void
     {
         Auth::setUser($this->user('RECEPCIONIST'));
         $html = view('layouts.app')->render();
 
         $this->assertStringContainsString('Horario de paciente', $html);
+        $this->assertStringContainsString('href="'.route('patients.index').'"', $html);
         $this->assertStringNotContainsString('Asistencia', $html);
         $this->assertStringNotContainsString('Asignación', $html);
         $this->assertStringNotContainsString('Tratamiento', $html);

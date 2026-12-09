@@ -748,6 +748,24 @@ class ScheduleInteractiveTest extends TestCase
         }
     }
 
+    public function test_receptionist_can_register_and_manage_patients_from_the_list(): void
+    {
+        $this->actingAs($this->user('RECEPCIONIST'));
+        $this->get(route('patients.create'))->assertOk();
+        $this->post(route('patients.store'), [
+            'name' => 'Paciente',
+            'last_name' => 'Prueba',
+            'date_entry' => '2026-08-20',
+        ])->assertRedirect(route('patients.index'))->assertSessionHas('success');
+        $this->assertDatabaseHas('patient', ['name' => 'Paciente', 'last_name' => 'Prueba']);
+        $patient = Patient::where('name', 'Paciente')->firstOrFail();
+        $this->get(route('patients.index'))->assertOk()
+            ->assertSee(route('patients.edit', $patient->id))
+            ->assertSee(route('patients.destroy', $patient->id));
+        $this->get(route('patients.edit', $patient->id))->assertOk();
+        $this->get(route('users.index'))->assertForbidden();
+    }
+
     private function createSchema(): void
     {
         Schema::create('users', function (Blueprint $table) {
@@ -767,6 +785,8 @@ class ScheduleInteractiveTest extends TestCase
             $table->string('name');
             $table->string('last_name')->nullable();
             $table->string('last_name_two')->nullable();
+            $table->date('date_entry')->nullable();
+            $table->string('photo')->nullable();
             $table->timestamps();
         });
 

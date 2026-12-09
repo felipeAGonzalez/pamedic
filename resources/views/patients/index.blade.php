@@ -48,7 +48,7 @@
                         <td>
                             <a href="{{ route('patients.show', $patient->id) }}" class="btn btn-info">Ver</a>
                             <a href="{{ route('patients.show.photo', $patient->id) }}" class="btn btn-success">Agregar Foto</a>
-                            @if (auth()->user()->position == 'ROOT' || auth()->user()->position == 'DIRECTIVE' || auth()->user()->position == 'QUALITY')
+                            @if (in_array(auth()->user()->position, ['ROOT', 'DIRECTIVE', 'QUALITY', 'RECEPCIONIST'], true))
                             <a href="{{ route('patients.edit', $patient->id) }}" class="btn btn-primary">Editar</a>
                             <form action="{{ route('patients.destroy', $patient->id) }}" method="POST" style="display: inline-block;">
                                 @csrf
