@@ -18,6 +18,8 @@ use App\Models\TimeOut;
 use App\Models\Verification;
 use App\Models\DoubleVerification;
 use App\Models\ActivePatient;
+use App\Models\Schedule;
+use App\Models\SchedulePatients;
 use App\Models\OxygenTherapy;
 use App\Models\MedicationAdministration;
 use Illuminate\Support\Facades\Auth;
@@ -34,13 +36,9 @@ class PrintController extends Controller
      *
      * @return \Illuminate\Http\Response
      */
-    public function index()
+    public function index(Request $request)
     {
-        $nursePatients = NursePatient::where(['date' => date('Y-m-d'),'history'=>1])->get();
-        $activePatients = $nursePatients->map(function ($nursePatients) {
-            return $nursePatients->active_patient;
-        });
-        return view('print.index', compact('activePatients'));
+        return $this->search($request);
     }
 
      public function indexTimeOut()
@@ -57,32 +55,48 @@ class PrintController extends Controller
     }
 
     public function search(Request $request){
-        $search = $request->query('search');
-        $date = $request->query('date');
-        $activePatients = [];
-        if ($search ?? false) {
-            $patients = Patient::where('expedient_number','LIKE','%'.$search.'%')->orWhere('name','LIKE','%'.$search.'%')->orWhere('last_name','LIKE','%'.$search.'%')->orWhere('last_name_two','LIKE','%'.$search.'%');
-            $patients = $patients->get();
-            if ($patients->isEmpty()) {
-                $error = ValidationException::withMessages(['Error' => 'Paciente no encontrado']);
-                throw $error;
-            }
-            $activePatients = ActivePatient::query();
-            $activePatients = $activePatients->whereIn('patient_id', $patients->pluck('id'))->where('active', 0)->orderBy('date','desc')->get();
-            if ($activePatients->isEmpty()) {
-                $error = ValidationException::withMessages(['Error' => 'Paciente sin tratamientos']);
-                throw $error;
-            }
+        $filters = $request->validate([
+            'search' => ['nullable', 'string'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'shift' => ['nullable', 'integer', 'exists:schedules,id'],
+        ]);
+        $search = $filters['search'] ?? null;
+        $date = $filters['date'] ?? null;
+        $shift = $filters['shift'] ?? null;
+        $sessions = ActivePatient::with('patient');
+
+        if (! $search && ! $date) {
+            $sessions->whereHas('nursePatient', fn ($query) => $query
+                ->where('date', today()->toDateString())->where('history', 1));
+        } else {
+            $sessions->where('active', 0);
         }
-         if ($date ?? false) {
-            $activePatients = ActivePatient::query();
-            $activePatients = $activePatients->where('date', $date)->where('active', 0)->get();
-            if ($activePatients->isEmpty()) {
-                $error = ValidationException::withMessages(['Error' => 'Fecha sin tratamientos']);
-                throw $error;
-            }
+
+        if ($search) {
+            $term = '%'.$search.'%';
+            $sessions->whereHas('patient', fn ($query) => $query
+                ->where(fn ($names) => $names->where('expedient_number', 'like', $term)
+                    ->orWhere('name', 'like', $term)
+                    ->orWhere('last_name', 'like', $term)
+                    ->orWhere('last_name_two', 'like', $term)));
         }
-        return view('print.index', compact('activePatients'));
+
+        if ($date) {
+            $sessions->where('date', $date);
+        }
+
+        if ($shift !== null) {
+            $sessions->whereExists(SchedulePatients::query()
+                ->selectRaw('1')
+                ->whereColumn('schedules_patient.patient_id', 'active_patient.patient_id')
+                ->whereColumn('schedules_patient.date', 'active_patient.date')
+                ->where('schedules_id', $shift)->toBase());
+        }
+
+        $activePatients = $sessions->orderByDesc('date')->get();
+        $shifts = Schedule::orderBy('schedule')->get();
+
+        return view('print.index', compact('activePatients', 'shifts'));
     }
 
     public function indexMedicNote(){
