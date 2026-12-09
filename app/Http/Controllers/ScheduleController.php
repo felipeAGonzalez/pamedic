@@ -220,7 +220,8 @@ class ScheduleController extends Controller
             'date' => ['required', 'date_format:Y-m-d'],
             'machine_id' => ['required', 'integer', 'exists:machines,id'],
             'assignment_type' => ['nullable', 'in:habitual,temporary'],
-            'attendance_mode' => ['nullable', 'in:insured,private'],
+            'attendance_mode' => ['required_with:dialyzer_use', 'nullable', 'in:insured,private'],
+            'dialyzer_use' => ['required_with:attendance_mode', 'nullable', 'in:reusable,disposable'],
         ]);
         $data['assignment_type'] ??= 'habitual';
 
@@ -313,8 +314,9 @@ class ScheduleController extends Controller
                     'is_temporary' => $data['assignment_type'] === 'temporary',
                 ]);
 
-                if (isset($data['attendance_mode'])) {
-                    $record->update(['attendance_mode' => $data['attendance_mode']]);
+                if (isset($data['attendance_mode'], $data['dialyzer_use'])) {
+                    $preferences = array_intersect_key($data, array_flip(['attendance_mode', 'dialyzer_use']));
+                    $record->update($preferences);
                 }
 
                 ActivePatient::create([

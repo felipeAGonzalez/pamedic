@@ -308,13 +308,17 @@ class TreatmentController extends Controller
             $sessionStart,
             $sessionEnd
         )->latest('id')->first();
-        $this->copySingleClinicalRecord(
+        $copiedPrescription = $this->copySingleClinicalRecord(
             $prescriptionSource,
             DialysisPrescription::where(['patient_id' => $patientId, 'history' => 0])
                 ->lockForUpdate()
                 ->first(),
             $patientId
         );
+        $assignedDialyzer = $this->assignedDialyzer($patientId);
+        if ($copiedPrescription && $assignedDialyzer !== null) {
+            $copiedPrescription->update(['type_dialyzer' => $assignedDialyzer]);
+        }
 
         $preSource = $this->previousSessionQuery(
             PreHemodialysis::class,
@@ -588,11 +592,28 @@ class TreatmentController extends Controller
     public function createPres(Request $request,$id)
     {
         $patient = Patient::where('id',$id)->first();
+        $assignedDialyzer = $this->assignedDialyzer($id);
         $dialysisPrescription = DialysisPrescription::where(['patient_id' => $id, 'history' =>  0])->orderBy('id','DESC')->first();
         if ($dialysisPrescription) {
-            return view('treatment.formPres', compact('dialysisPrescription','patient'));
+            return view('treatment.formPres', compact('dialysisPrescription','patient','assignedDialyzer'));
         }
-        return view('treatment.formPres', compact('id','patient'));
+        return view('treatment.formPres', compact('id','patient','assignedDialyzer'));
+    }
+
+    private function assignedDialyzer(int $patientId): ?string
+    {
+        $session = ActivePatient::where('patient_id', $patientId)
+            ->whereHas('nursePatient', fn ($query) => $query->where('history', 0))
+            ->latest('date')->latest('id')->first();
+
+        $appointment = $session ? SchedulePatients::where('patient_id', $patientId)
+            ->whereDate('date', $session->date)->first() : null;
+
+        return match ($appointment?->dialyzer_use) {
+            'reusable' => 'HF80S',
+            'disposable' => 'F6ELISIO21H',
+            default => null,
+        };
     }
     public function createPreHemo(Request $request,$id)
     {
@@ -799,6 +820,11 @@ class TreatmentController extends Controller
     }
     public function fillPres(Request $request)
     {
+        $patient = $request->validate(['patient_id' => 'required|integer|exists:patient,id']);
+        $assignedDialyzer = $this->assignedDialyzer($patient['patient_id']);
+        if ($assignedDialyzer !== null) {
+            $request->merge(['type_dialyzer' => $assignedDialyzer]);
+        }
 
        $validator = $request->validate([
             'type_dialyzer' => 'required|in:HF80S,F6ELISIO21H,F6ELISIO19H',

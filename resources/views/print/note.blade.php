@@ -125,7 +125,7 @@
             <table>
                 <tr>
                 <div class="form-group">
-                    <label for="medicines"><strong>Tipo de dializador: </strong>{{ $dialysisPrescription->type_dialyzer == 'F6ELISIO21H' || $dialysisPrescription->type_dialyzer == 'F6ELISIO19H' ? "Reúso" : "Desechable"}}</label>
+                    <label for="medicines"><strong>Tipo de dializador: </strong>{{ $dialysisPrescription->type_dialyzer }} ({{ $dialysisPrescription->type_dialyzer === 'HF80S' ? 'Reúso' : 'Desechable' }})</label>
                 </div>
                 </tr>
                 <tr>

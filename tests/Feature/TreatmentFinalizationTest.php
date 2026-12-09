@@ -527,6 +527,28 @@ class TreatmentFinalizationTest extends TestCase
         $this->assertSame(175, (int) $record->fresh()->ultrafiltration);
     }
 
+    public function test_prescription_uses_receptions_dialyzer_even_if_a_different_model_is_submitted(): void
+    {
+        $nurse = $this->user('NURSE');
+        [$patient] = $this->treatment($nurse, '2026-08-18', 1);
+        $this->actingAs($nurse);
+
+        foreach (['disposable' => 'F6ELISIO21H', 'reusable' => 'HF80S'] as $use => $model) {
+            DB::table('schedules_patient')->where('patient_id', $patient->id)->update(['dialyzer_use' => $use]);
+            $this->get(route('treatment.createPres', $patient->id))->assertOk()
+                ->assertSee($model)->assertDontSee('name="type_dialyzer"', false);
+
+            $this->post(route('treatment.fillPres'), [
+                'patient_id' => $patient->id, 'type_dialyzer' => 'F6ELISIO19H',
+                'time' => 180, 'blood_flux' => '350', 'flux_dialyzer' => '500',
+                'heparin' => '0', 'schedule_ultrafilter' => 2400, 'machine_temperature' => '36.5',
+            ])->assertRedirect(route('treatment.index'))->assertSessionHasNoErrors();
+            $this->assertDatabaseHas('dialysis_prescription', [
+                'patient_id' => $patient->id, 'history' => 0, 'type_dialyzer' => $model,
+            ]);
+        }
+    }
+
     private function treatment(User $assignedUser, string $date, int $scheduleId): array
     {
         $patient = $this->patient();
@@ -645,6 +667,7 @@ class TreatmentFinalizationTest extends TestCase
             $table->unsignedBigInteger('patient_id');
             $table->date('date');
             $table->unsignedBigInteger('machine_id');
+            $table->string('dialyzer_use')->nullable();
             $table->softDeletes();
             $table->timestamps();
         });
@@ -685,6 +708,9 @@ class TreatmentFinalizationTest extends TestCase
             $table->string('vascular_access')->nullable();
         });
         Schema::table('dialysis_prescription', function (Blueprint $table) {
+            foreach (['type_dialyzer', 'flux_dialyzer', 'heparin', 'profile_ultrafilter', 'sodium_profile', 'machine_temperature'] as $field) {
+                $table->string($field)->nullable();
+            }
             $table->string('blood_flux')->nullable();
             $table->decimal('schedule_ultrafilter')->nullable();
         });

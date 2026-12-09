@@ -9,6 +9,9 @@
         <input type="hidden" class="form-control" id="patient_id" name="patient_id" value="{{ $id ?? $dialysisPrescription->patient_id }}">
         <div class="col-md-6">
             <div class="form-group">
+                @if ($assignedDialyzer)
+                    <p>Dializador asignado por Recepción: <strong>{{ $assignedDialyzer }}</strong></p>
+                @else
                 <label for="type_dialyzer">Tipo de Dializador</label>
                 <select class="form-control" id="type_dialyzer" name="type_dialyzer">
                     <option value="">Seleccionar</option>
@@ -16,6 +19,7 @@
                     <option value="F6ELISIO21H" {{ old('type_dialyzer', $dialysisPrescription->type_dialyzer ?? '') == 'F6ELISIO21H' ? 'selected' : '' }}>F6ELISIO21H</option>
                     <option value="F6ELISIO19H" {{ old('type_dialyzer', $dialysisPrescription->type_dialyzer ?? '') == 'F6ELISIO19H' ? 'selected' : '' }}>F6ELISIO19H</option>
                 </select>
+                @endif
             </div>
         </div>
         <div class="col-md-6">

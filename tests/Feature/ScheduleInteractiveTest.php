@@ -78,6 +78,7 @@ class ScheduleInteractiveTest extends TestCase
             'date' => '2026-08-20',
             'machine_id' => $machine->id,
             'attendance_mode' => 'private',
+            'dialyzer_use' => 'disposable',
         ]);
 
         $response->assertCreated()
@@ -95,6 +96,7 @@ class ScheduleInteractiveTest extends TestCase
 
         $this->assertNotNull($created);
         $this->assertSame('private', $created->attendance_mode);
+        $this->assertSame('disposable', $created->dialyzer_use);
         $this->assertDatabaseHas('active_patient', [
             'patient_id' => $patient->id,
             'date' => '2026-08-20',

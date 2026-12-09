@@ -215,7 +215,7 @@
         <td style="font-size: 8px;">{{ $preHemodialysis['initial_weight'] }}</td>
         <td style="font-size: 8px;">{{ $preHemodialysis['dry_weight'] }}</td>
         <td style="font-size: 8px;">{{ $preHemodialysis['weight_gain'] }}</td>
-        <td style="font-size: 8px;">{{ $preHemodialysis['reuse_number'] }}</td>
+        <td style="font-size: 8px;">{{ in_array($dialysisPrescription['type_dialyzer'], ['F6ELISIO21H', 'F6ELISIO19H'], true) ? '—' : $preHemodialysis['reuse_number'] }}</td>
         <td style="font-size: 7px;">Sentado: {{ $preHemodialysis['sitting_blood_pressure'] }}<br>De Pie: {{ $preHemodialysis['standing_blood_pressure'] }}</td>
         <td style="font-size: 8px;">{{ $preHemodialysis['body_temperature'] }}</td>
         <td style="font-size: 8px;">{{ $preHemodialysis['heart_rate'] }}</td>

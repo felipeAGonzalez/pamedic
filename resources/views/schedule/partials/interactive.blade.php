@@ -15,6 +15,12 @@
                         <option value="insured">Con derechohabiencia</option>
                         <option value="private">Particular</option>
                     </select>
+                    <label for="schedule-dialyzer-use" class="form-label">Dializador</label>
+                    <select id="schedule-dialyzer-use" class="form-select mb-3">
+                        <option value="">Seleccionar dializador</option>
+                        <option value="reusable">Reutilizable</option>
+                        <option value="disposable">Desechable</option>
+                    </select>
                     <form id="schedule-patient-search-form">
                         <label for="schedule-patient-search" class="form-label">Nombre o número de expediente</label>
                         <div class="input-group">
@@ -145,6 +151,7 @@
                     + ' · Turno: ' + cell.dataset.scheduleId
                     + ' · Máquina: ' + cell.dataset.machineId;
                 document.getElementById('schedule-attendance-mode').value = '';
+                document.getElementById('schedule-dialyzer-use').value = '';
                 modal.show();
                 setTimeout(function () {
                     searchInput.focus();
@@ -240,8 +247,9 @@
                 }
 
                 const attendanceMode = document.getElementById('schedule-attendance-mode').value;
-                if (!attendanceMode) {
-                    searchError.textContent = 'Selecciona la modalidad de atención.';
+                const dialyzerUse = document.getElementById('schedule-dialyzer-use').value;
+                if (!attendanceMode || !dialyzerUse) {
+                    searchError.textContent = 'Selecciona la modalidad de atención y el dializador.';
                     return;
                 }
 
@@ -264,6 +272,7 @@
                             machine_id: targetCell.dataset.machineId,
                             assignment_type: assignmentType,
                             attendance_mode: attendanceMode,
+                            dialyzer_use: dialyzerUse
                         })
                     });
                     const data = await responseData(response);
