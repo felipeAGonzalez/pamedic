@@ -27,8 +27,9 @@ class AttendanceController extends Controller
     public function attendanceSchedule(Request $request)
     {
         $patients = [];
+        $machines = Machine::orderBy('id')->get();
 
-        return view('attendance.attendance_schedule', compact('patients'));
+        return view('attendance.attendance_schedule', compact('patients', 'machines'));
     }
 
     public function searchSchedule(Request $request)
@@ -37,9 +38,11 @@ class AttendanceController extends Controller
 
         $patients = Patient::query();
         if ($search ?? false) {
-            $patients = Patient::where('expedient_number', 'LIKE', '%'.$search.'%')->orWhere('name', 'LIKE', '%'.$search.'%')->orWhere('last_name', 'LIKE', '%'.$search.'%')->orWhere('last_name_two', 'LIKE', '%'.$search.'%');
+            $patients->where(fn ($query) => $query->where('expedient_number', 'LIKE', '%'.$search.'%')
+                ->orWhere('name', 'LIKE', '%'.$search.'%')->orWhere('last_name', 'LIKE', '%'.$search.'%')
+                ->orWhere('last_name_two', 'LIKE', '%'.$search.'%'));
         }
-        $patients = $patients->get();
+        $patients = $patients->whereNull('linked_patient_id')->get();
 
         if ($patients->isEmpty()) {
             $error = ValidationException::withMessages(['Error' => 'Paciente no encontrado']);
@@ -79,7 +82,43 @@ class AttendanceController extends Controller
             'date' => ['required', 'date_format:Y-m-d'],
             'machine_id' => ['required', 'integer', 'exists:machines,id'],
         ]);
-        $patient = Patient::findOrFail($id);
+        DB::transaction(fn () => $this->registerEmergency($id, $data), 3);
+
+        return redirect()->route('attendance.attendanceSchedule')
+            ->with('message', 'Emergencia registrada correctamente.');
+    }
+
+    public function registerProvisionalEmergency(Request $request)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'last_name' => ['required', 'string', 'max:255'],
+            'last_name_two' => ['nullable', 'string', 'max:255'],
+            'birth_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'gender' => ['required', 'in:M,F'],
+            'machine_id' => ['required', 'integer', 'exists:machines,id'],
+        ]);
+        $date = today()->toDateString();
+        DB::transaction(function () use ($data, $date) {
+            $patient = Patient::create([
+                'name' => $data['name'],
+                'last_name' => $data['last_name'],
+                'last_name_two' => $data['last_name_two'] ?? '',
+                'birth_date' => $data['birth_date'],
+                'gender' => $data['gender'],
+                'date_entry' => $date,
+            ]);
+            $this->registerEmergency($patient->id, ['date' => $date, 'machine_id' => $data['machine_id']]);
+        }, 3);
+
+        return redirect()->route('attendance.attendanceSchedule')
+            ->with('message', 'Urgencia registrada sin expediente. El paciente ya está disponible en Asignación.');
+    }
+
+    private function registerEmergency($id, array $data): void
+    {
+        Machine::whereKey($data['machine_id'])->lockForUpdate()->firstOrFail();
+        Patient::whereNull('linked_patient_id')->whereKey($id)->lockForUpdate()->firstOrFail();
         $sessionDate = $data['date'];
         $scheduleId = 5;
         $emergencySchedule = Schedule::whereKey($scheduleId)
@@ -155,8 +194,6 @@ class AttendanceController extends Controller
             throw $e;
         }
 
-        return redirect()->route('attendance.attendanceSchedule')
-            ->with('message', 'Emergencia registrada correctamente.');
     }
 
     public function list(Request $request)

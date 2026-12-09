@@ -30,7 +30,7 @@
                                     @endphp
                                     <tr data-active-patient-id="{{ $activePatient?->id }}" data-patient-id="{{ $patient->id }}">
                                         <td class="fw-bold fs-5">{{ $machineNumber }}</td>
-                                        <td>{{ $patient->expedient_number }}</td>
+                                        <td>{{ $patient->expedient_number ?? 'Sin expediente' }}</td>
                                         <td><img src="{{ $patient->photo ? asset($patient->photo) : asset('default/no-photo-m.png') }}" alt="Foto de {{ $patient->name }}" class="rounded object-fit-cover" width="96" height="96"></td>
                                         <td>{{ trim($patient->name.' '.$patient->last_name.' '.$patient->last_name_two) }}</td>
                                         <td>{{ $patient->gender }}</td>

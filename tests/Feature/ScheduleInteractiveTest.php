@@ -766,6 +766,34 @@ class ScheduleInteractiveTest extends TestCase
         $this->get(route('users.index'))->assertForbidden();
     }
 
+    public function test_provisional_emergency_does_not_consume_an_expedient_and_reception_can_assign_it(): void
+    {
+        (new Schedule)->forceFill(['id' => 5, 'schedule' => '00:00:00', 'schedule_type' => 'emergency'])->save();
+        $machine = $this->machine('1');
+        $data = ['name' => 'Provisional', 'last_name' => 'Prueba', 'birth_date' => '1980-01-01',
+            'gender' => 'F', 'machine_id' => $machine->id];
+        $this->actingAs($this->user('NURSE'))->get(route('attendance.attendanceSchedule'))
+            ->assertOk()->assertSee('Registrar sin expediente');
+        $this->post(route('attendance.emergency.provisional'), $data)
+            ->assertRedirect(route('attendance.attendanceSchedule'))->assertSessionHasNoErrors();
+        $patient = Patient::where('name', 'Provisional')->firstOrFail();
+        $this->assertNull($patient->expedient_number);
+        $this->assertDatabaseHas('active_patient', ['patient_id' => $patient->id, 'active' => 1]);
+        $this->assertDatabaseHas('patient_expedient_sequences', ['id' => 1, 'last_number' => 737]);
+
+        $this->post(route('attendance.emergency.provisional'), array_replace($data, ['name' => 'No persistir']))
+            ->assertSessionHasErrors('machine_id');
+        $this->assertDatabaseMissing('patient', ['name' => 'No persistir']);
+        $url = route('patients.assignExpedient', $patient->id);
+        $this->patchJson($url, ['suggestion' => 'PM-UH/EC738'])->assertForbidden();
+        $this->actingAs($this->user('RECEPCIONIST'))->get(route('patients.show', $patient->id))
+            ->assertOk()->assertSee('Asignar expediente PM-UH/EC738');
+        $this->patch($url, ['suggestion' => 'PM-UH/EC737'])->assertSessionHasErrors('expedient');
+        $this->patch($url, ['suggestion' => 'PM-UH/EC738'])->assertRedirect(route('patients.show', $patient->id));
+        $this->assertDatabaseHas('patient', ['id' => $patient->id, 'expedient_number' => 'PM-UH/EC738']);
+        $this->assertDatabaseHas('active_patient', ['patient_id' => $patient->id, 'active' => 1]);
+    }
+
     private function createSchema(): void
     {
         Schema::create('users', function (Blueprint $table) {
@@ -781,7 +809,10 @@ class ScheduleInteractiveTest extends TestCase
 
         Schema::create('patient', function (Blueprint $table) {
             $table->id();
-            $table->string('expedient_number')->unique();
+            $table->string('expedient_number')->nullable()->unique();
+            $table->unsignedBigInteger('linked_patient_id')->nullable();
+            $table->date('birth_date')->nullable();
+            $table->string('gender')->nullable();
             $table->string('name');
             $table->string('last_name')->nullable();
             $table->string('last_name_two')->nullable();
@@ -789,6 +820,12 @@ class ScheduleInteractiveTest extends TestCase
             $table->string('photo')->nullable();
             $table->timestamps();
         });
+
+        Schema::create('patient_expedient_sequences', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('last_number');
+        });
+        DB::table('patient_expedient_sequences')->insert(['id' => 1, 'last_number' => 737]);
 
         Schema::create('machines', function (Blueprint $table) {
             $table->id();

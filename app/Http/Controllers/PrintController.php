@@ -31,6 +31,13 @@ use Barryvdh\DomPDF\Facade\Pdf;
 
 class PrintController extends Controller
 {
+    private function patientFileSuffix(Patient $patient): string
+    {
+        return $patient->expedient_number === null
+            ? 'sin-expediente-'.$patient->id
+            : substr($patient->expedient_number, -4);
+    }
+
     /**
      * Display a listing of the resource.
      *
@@ -177,7 +184,7 @@ class PrintController extends Controller
             ->get();
         $user = Auth::user();
         $pdf = Pdf::loadView('print.note', compact('date','patient', 'dialysisMonitoring', 'preHemodialysis', 'dialysisPrescription', 'postHemoDialysis', 'medicNote','user','medicineAdministration','totalTime'));
-        return $pdf->stream('Nota Medica '.$date.'-'.substr($patient->expedient_number, -4) . '.pdf');
+        return $pdf->stream('Nota Medica '.$date.'-'.$this->patientFileSuffix($patient).'.pdf');
     }
 
     public function store(Request $request)
@@ -246,7 +253,7 @@ class PrintController extends Controller
             return redirect()->route('treatment.index')->with('Error', 'Primero debe llenar la prescripción de diálisis');
         }
         $pdf = Pdf::loadView('print.paperTimeOut', compact('timeOut','patient','verification','dialysisMonitoring','dialysisPrescription'))->setPaper('letter', 'landscape');;
-        return $pdf->stream($date.'-'.substr($patient->expedient_number, -4).'Verificación-Time Out'. '.pdf');
+        return $pdf->stream($date.'-'.$this->patientFileSuffix($patient).'Verificación-Time Out.pdf');
           return view('print.paperTimeOut', compact());
     }
 
@@ -294,6 +301,6 @@ class PrintController extends Controller
         $medicineAdmin = MedicationAdministration::where(['patient_id' => $id , 'history' => 1])->whereDate('created_at', $date)->get();
         $doubleVerification = DoubleVerification::where(['patient_id' => $id , 'history' => 1])->whereDate('created_at', $date)->first();
         $pdf = Pdf::loadView('print.paper', compact('date','patient', 'dialysisMonitoring', 'dialysisPrescription', 'transHemodialysis', 'preHemodialysis', 'postHemoDialysis','user','evaluationRisk','oxygenTherapy','nurseValo','medicineAdmin','doubleVerification'));
-        return $pdf->stream($date.'-'.substr($patient->expedient_number, -4) . '.pdf');
+        return $pdf->stream($date.'-'.$this->patientFileSuffix($patient).'.pdf');
     }
 }

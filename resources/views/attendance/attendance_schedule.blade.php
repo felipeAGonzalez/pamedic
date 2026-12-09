@@ -27,6 +27,43 @@
     @endif
     <div class="container">
         <h1>Emergencia</h1>
+        @if(auth()->user()->position === 'NURSE')
+            <details class="mb-3" @if(old('_provisional')) open @endif>
+                <summary class="btn btn-outline-primary">Registrar sin expediente</summary>
+                <form action="{{ route('attendance.emergency.provisional') }}" method="POST" class="row g-2 mt-2">
+                    @csrf
+                    <input type="hidden" name="_provisional" value="1">
+                    <label class="col-md-4">Nombre(s)
+                        <input name="name" class="form-control" value="{{ old('name') }}" maxlength="255" required>
+                    </label>
+                    <label class="col-md-4">Primer apellido
+                        <input name="last_name" class="form-control" value="{{ old('last_name') }}" maxlength="255" required>
+                    </label>
+                    <label class="col-md-4">Segundo apellido (opcional)
+                        <input name="last_name_two" class="form-control" value="{{ old('last_name_two') }}" maxlength="255">
+                    </label>
+                    <label class="col-md-4">Fecha de nacimiento
+                        <input type="date" name="birth_date" class="form-control" value="{{ old('birth_date') }}" max="{{ today()->toDateString() }}" required>
+                    </label>
+                    <label class="col-md-4">Sexo
+                        <select name="gender" class="form-select" required>
+                            <option value="">Seleccionar</option>
+                            <option value="F" @selected(old('gender') === 'F')>Femenino</option>
+                            <option value="M" @selected(old('gender') === 'M')>Masculino</option>
+                        </select>
+                    </label>
+                    <label class="col-md-4">Máquina
+                        <select name="machine_id" class="form-select" required>
+                            <option value="">Seleccionar</option>
+                            @foreach($machines as $machine)
+                                <option value="{{ $machine->id }}" @selected(old('machine_id') == $machine->id)>Máquina {{ $machine->machine_number }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <div><button class="btn btn-primary" type="submit">Registrar urgencia de hoy</button></div>
+                </form>
+            </details>
+        @endif
 
         <div class="row">
             <div class="col-md-6">
@@ -70,7 +107,7 @@
                         <td>
                             <img src="{{ $patient ? ($patient->photo ? asset($patient->photo) : asset('default/no-photo-m.png')) : '' }}" alt="Foto" class="figure-img img-fluid rounded" style="max-width: 100px;">
                         </td>
-                        <td>{{ $patient->expedient_number}}</td>
+                        <td>{{ $patient->expedient_number ?? 'Sin expediente' }}</td>
                         <td>{{ $patient->name . ' ' . $patient->last_name . ' ' . $patient->last_name_two}}</td>
                         <td>{{ date('d/m/Y', strtotime($patient->birth_date))}}</td>
                         <td>{{ $patient->gender}}</td>

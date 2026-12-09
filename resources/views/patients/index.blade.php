@@ -3,14 +3,18 @@
 @section('content')
     <div class="container">
         <h2>Listado de Pacientes</h2>
+        @foreach($errors->all() as $error)
+            <div class="alert alert-danger" role="alert">{{ $error }}</div>
+        @endforeach
         <div class="row">
         <div class="col-md-6">
         <a href="{{ route('patients.create') }}" class="btn btn-primary mb-3">Registrar Paciente</a>
                 <form action="{{ route('patients.search') }}" method="GET" class="mb-3">
                     <div class="input-group mb-3">
-                        <input type="text" name="search" class="form-control" placeholder="Buscar por clave o por nombre">
+                        <input type="text" name="search" class="form-control" placeholder="Buscar por clave o por nombre" value="{{ request('search') }}">
                             <button type="submit" class="btn btn-primary">Buscar</button>
                     </div>
+                    <label><input type="checkbox" name="without_expedient" value="1" @checked(request()->boolean('without_expedient'))> Solo sin expediente</label>
                 </form>
         </div>
         </div>
@@ -31,7 +35,7 @@
             <tbody>
                 @foreach($patients as $patient)
                     <tr>
-                        <td>{{ $patient->expedient_number}}</td>
+                        <td>{{ $patient->expedient_number ?? 'Sin expediente' }}</td>
                         <td>
                             <div style="width: 200px; height: 200px; overflow: hidden;">
                             @php

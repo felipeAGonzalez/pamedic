@@ -185,6 +185,7 @@ class ScheduleController extends Controller
         ]);
 
         $patients = Patient::query()
+            ->whereNull('linked_patient_id')
             ->where(function ($query) use ($data) {
                 $search = $data['search'];
                 $query->where('expedient_number', 'like', "%{$search}%")
@@ -221,6 +222,7 @@ class ScheduleController extends Controller
         try {
             $record = DB::transaction(function () use ($data) {
                 Machine::whereKey($data['machine_id'])->lockForUpdate()->firstOrFail();
+                Patient::whereKey($data['patient_id'])->whereNull('linked_patient_id')->lockForUpdate()->firstOrFail();
 
                 $occupied = SchedulePatients::where('schedules_id', $data['schedules_id'])
                     ->whereDate('date', $data['date'])

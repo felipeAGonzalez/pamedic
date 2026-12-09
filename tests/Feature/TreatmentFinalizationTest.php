@@ -549,6 +549,28 @@ class TreatmentFinalizationTest extends TestCase
         }
     }
 
+    public function test_receptionist_links_a_closed_provisional_emergency_without_changing_treatment_ids(): void
+    {
+        [$source, $active, $assignment] = $this->treatment($this->user('NURSE'), '2026-08-18', 5);
+        $source->update(['expedient_number' => null]);
+        $target = $this->patient();
+        $url = route('patients.linkExpedient', $source->id);
+        $data = ['destination_id' => $target->id];
+        $this->actingAs($this->user('RECEPCIONIST'))->patch($url, $data)->assertSessionHasErrors('expedient');
+
+        $assignment->update(['history' => 1]);
+        foreach (['dialysis_monitoring', 'dialysis_prescription', 'pre_hemodialysis', 'trans_hemodialysis',
+            'post_hemodialysis', 'evaluation_risk', 'nurse_valuation', 'oxygen_therapy', 'medication_administration',
+            'medic_note', 'time_out', 'verification', 'double_verifications'] as $table) {
+            DB::table($table)->where('patient_id', $source->id)->update(['history' => 1]);
+        }
+        $this->patch($url, $data)->assertRedirect(route('patients.show', $target->id))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('patient', ['id' => $source->id, 'linked_patient_id' => $target->id, 'expedient_number' => null]);
+        $this->assertDatabaseHas('active_patient', ['id' => $active->id, 'patient_id' => $target->id]);
+        $this->assertDatabaseHas('nurse_patient', ['id' => $assignment->id, 'active_patient_id' => $active->id]);
+        $this->assertDatabaseHas('trans_hemodialysis', ['patient_id' => $target->id, 'history' => 1]);
+    }
+
     private function treatment(User $assignedUser, string $date, int $scheduleId): array
     {
         $patient = $this->patient();
@@ -634,7 +656,10 @@ class TreatmentFinalizationTest extends TestCase
         });
         Schema::create('patient', function (Blueprint $table) {
             $table->id();
-            $table->string('expedient_number');
+            $table->string('expedient_number')->nullable();
+            $table->unsignedBigInteger('linked_patient_id')->nullable();
+            $table->unsignedBigInteger('linked_by')->nullable();
+            $table->timestamp('linked_at')->nullable();
             $table->string('name');
             $table->string('last_name');
             $table->string('last_name_two')->nullable();
@@ -676,6 +701,10 @@ class TreatmentFinalizationTest extends TestCase
             $table->string('machine_number');
             $table->timestamps();
         });
+        Schema::create('patient_schedule_slots', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('patient_id');
+        });
 
         foreach ([
             'dialysis_monitoring',
@@ -690,6 +719,7 @@ class TreatmentFinalizationTest extends TestCase
             'medication_administration',
             'oxygen_therapy',
             'double_verifications',
+            'medic_note',
         ] as $tableName) {
             Schema::create($tableName, function (Blueprint $table) {
                 $table->id();

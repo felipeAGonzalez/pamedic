@@ -29,6 +29,8 @@ class RestrictReceptionistAccess
             'patients.edit',
             'patients.update',
             'patients.destroy',
+            'patients.assignExpedient',
+            'patients.linkExpedient',
         ];
 
         if (str_starts_with((string) $routeName, 'schedule.') || in_array($routeName, $allowedRoutes, true)) {

@@ -149,6 +149,10 @@ Route::group(['middleware'=>['auth', 'receptionist.scope']],function () {
     Route::get('/patients/search', [PatientController::class,'search'])->name('patients.search');
     Route::get('/patients/create', [PatientController::class, 'create'])->name('patients.create');
     Route::post('/patients', [PatientController::class, 'store'])->name('patients.store');
+    Route::patch('/patients/{id}/expedient', [PatientController::class, 'assignExpedient'])
+        ->middleware('position:RECEPCIONIST,ROOT')->name('patients.assignExpedient');
+    Route::patch('/patients/{id}/link', [PatientController::class, 'linkExpedient'])
+        ->middleware('position:RECEPCIONIST,ROOT')->name('patients.linkExpedient');
     Route::get('/patients', [PatientController::class, 'index'])->name('patients.index');
     Route::get('/patients/{id}', [PatientController::class, 'show'])->name('patients.show');
     Route::patch('/patients/{id}/photo', [PatientController::class, 'photo'])->name('patients.photo');
@@ -163,6 +167,8 @@ Route::group(['middleware'=>['auth', 'receptionist.scope']],function () {
 
     Route::get('/attendance/schedule', [AttendanceController::class, 'attendanceSchedule'])->name('attendance.attendanceSchedule');
     Route::get('/attendance/schedule/search', [AttendanceController::class, 'searchSchedule'])->name('attendance.searchSchedule');
+    Route::post('/attendance/schedule/provisional', [AttendanceController::class, 'registerProvisionalEmergency'])
+        ->middleware('position:NURSE')->name('attendance.emergency.provisional');
     Route::patch('/attendance/schedule/register/{id}', [AttendanceController::class, 'register'])->name('attendance.register');
     Route::get('/attendance/schedule/list', [AttendanceController::class, 'list'])->name('attendance.list');
     Route::post('/attendance/schedule/nurseAsigne/{id}', [AttendanceController::class, 'asigne'])->middleware('position:NURSE,MANAGER')->name('attendance.asigne');
