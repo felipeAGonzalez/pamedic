@@ -220,6 +220,7 @@ class ScheduleController extends Controller
             'date' => ['required', 'date_format:Y-m-d'],
             'machine_id' => ['required', 'integer', 'exists:machines,id'],
             'assignment_type' => ['nullable', 'in:habitual,temporary'],
+            'attendance_mode' => ['nullable', 'in:insured,private'],
         ]);
         $data['assignment_type'] ??= 'habitual';
 
@@ -311,6 +312,10 @@ class ScheduleController extends Controller
                     'patient_schedule_slot_id' => $habitualSchedule?->id,
                     'is_temporary' => $data['assignment_type'] === 'temporary',
                 ]);
+
+                if (isset($data['attendance_mode'])) {
+                    $record->update(['attendance_mode' => $data['attendance_mode']]);
+                }
 
                 ActivePatient::create([
                     'patient_id' => $data['patient_id'],

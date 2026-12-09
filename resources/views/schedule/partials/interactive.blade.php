@@ -9,6 +9,12 @@
                 </div>
                 <div class="modal-body">
                     <p id="schedule-target-description" class="text-muted"></p>
+                    <label for="schedule-attendance-mode" class="form-label">Modalidad de atención</label>
+                    <select id="schedule-attendance-mode" class="form-select mb-2">
+                        <option value="">Seleccionar modalidad</option>
+                        <option value="insured">Con derechohabiencia</option>
+                        <option value="private">Particular</option>
+                    </select>
                     <form id="schedule-patient-search-form">
                         <label for="schedule-patient-search" class="form-label">Nombre o número de expediente</label>
                         <div class="input-group">
@@ -138,6 +144,7 @@
                 targetDescription.textContent = 'Fecha: ' + cell.dataset.date
                     + ' · Turno: ' + cell.dataset.scheduleId
                     + ' · Máquina: ' + cell.dataset.machineId;
+                document.getElementById('schedule-attendance-mode').value = '';
                 modal.show();
                 setTimeout(function () {
                     searchInput.focus();
@@ -232,6 +239,12 @@
                     return;
                 }
 
+                const attendanceMode = document.getElementById('schedule-attendance-mode').value;
+                if (!attendanceMode) {
+                    searchError.textContent = 'Selecciona la modalidad de atención.';
+                    return;
+                }
+
                 button.disabled = true;
                 searchError.textContent = '';
 
@@ -249,7 +262,8 @@
                             schedules_id: targetCell.dataset.scheduleId,
                             date: targetCell.dataset.date,
                             machine_id: targetCell.dataset.machineId,
-                            assignment_type: assignmentType
+                            assignment_type: assignmentType,
+                            attendance_mode: attendanceMode,
                         })
                     });
                     const data = await responseData(response);

@@ -77,6 +77,7 @@ class ScheduleInteractiveTest extends TestCase
             'schedules_id' => $schedule->id,
             'date' => '2026-08-20',
             'machine_id' => $machine->id,
+            'attendance_mode' => 'private',
         ]);
 
         $response->assertCreated()
@@ -93,6 +94,7 @@ class ScheduleInteractiveTest extends TestCase
             ->first();
 
         $this->assertNotNull($created);
+        $this->assertSame('private', $created->attendance_mode);
         $this->assertDatabaseHas('active_patient', [
             'patient_id' => $patient->id,
             'date' => '2026-08-20',
@@ -756,6 +758,7 @@ class ScheduleInteractiveTest extends TestCase
             $table->unsignedBigInteger('clone_batch_id')->nullable();
             $table->unsignedBigInteger('patient_schedule_slot_id')->nullable();
             $table->boolean('is_temporary')->default(false);
+            $table->string('attendance_mode')->nullable();
             $table->timestamps();
             $table->softDeletes();
         });

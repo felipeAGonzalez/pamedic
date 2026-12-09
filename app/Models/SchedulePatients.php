@@ -12,7 +12,7 @@ class SchedulePatients extends Model
 
     protected $table = 'schedules_patient';
 
-    protected $fillable = ['schedules_id', 'patient_id', 'date', 'machine_id', 'continue_schedule', 'clone_batch_id', 'patient_schedule_slot_id', 'is_temporary', 'created_at', 'updated_at'];
+    protected $fillable = ['schedules_id', 'patient_id', 'date', 'machine_id', 'continue_schedule', 'clone_batch_id', 'patient_schedule_slot_id', 'is_temporary', 'attendance_mode', 'dialyzer_use', 'created_at', 'updated_at'];
 
     protected $casts = [
         'date' => 'date',
