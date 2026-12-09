@@ -60,6 +60,26 @@ class ScheduleInteractiveTest extends TestCase
             ->assertJsonPath('patients.0.name', 'MARIA');
     }
 
+    public function test_assignment_opens_fifteen_minutes_before_the_shift(): void
+    {
+        Carbon::setTestNow('2026-08-20 09:44:59');
+        $patient = $this->patient();
+        $schedule = Schedule::create(['schedule' => '10:00:00', 'schedule_type' => 'morning']);
+        $this->scheduled($patient, $schedule, $this->machine('1'), '2026-08-20');
+        $active = ActivePatient::where('patient_id', $patient->id)->firstOrFail();
+        $url = route('attendance.asigne', $patient->id);
+        $data = ['active_patient_id' => $active->id];
+
+        $this->actingAs($this->user('NURSE'))->postJson($url, $data)
+            ->assertConflict()
+            ->assertJsonPath('message', 'Podrá iniciar este tratamiento a partir de las 09:45.');
+        $this->assertDatabaseCount('nurse_patient', 0);
+        $this->assertDatabaseHas('active_patient', ['id' => $active->id, 'active' => 1]);
+
+        Carbon::setTestNow('2026-08-20 09:45:00');
+        $this->postJson($url, $data)->assertCreated();
+    }
+
     public function test_authorized_user_can_assign_patient_to_empty_cell(): void
     {
         $user = $this->user('QUALITY');
@@ -822,6 +842,7 @@ class ScheduleInteractiveTest extends TestCase
         Schema::create('nurse_patient', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('active_patient_id');
+            $table->unsignedBigInteger('user_id')->nullable();
             $table->date('date')->nullable();
             $table->timestamps();
         });

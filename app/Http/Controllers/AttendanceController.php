@@ -200,6 +200,20 @@ class AttendanceController extends Controller
                     return ['message' => 'Este paciente acaba de ser asignado a otro enfermero.', 'status' => 409];
                 }
 
+                $schedule = SchedulePatients::where('patient_id', $id)
+                    ->whereDate('date', $activePatient->date)->first()?->schedule;
+                if (! $schedule) {
+                    return ['message' => 'No se encontró el turno programado para este paciente.', 'status' => 409];
+                }
+
+                if ($schedule->schedule_type !== 'emergency') {
+                    $availableAt = \Illuminate\Support\Carbon::parse($activePatient->date.' '.$schedule->schedule)
+                        ->subMinutes(15);
+                    if (now()->lt($availableAt)) {
+                        return ['message' => 'Podrá iniciar este tratamiento a partir de las '.$availableAt->format('H:i').'.', 'status' => 409];
+                    }
+                }
+
                 NursePatient::create([
                     'active_patient_id' => $activePatient->id,
                     'date' => today(),
