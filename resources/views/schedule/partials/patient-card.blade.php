@@ -9,20 +9,50 @@
     $habitualMachineId = $record->habitualSchedule?->machine_id;
     $hasDailyChange = $habitualMachineId && (int) $habitualMachineId !== (int) $record->machine_id;
     $showMakeHabitual = $record->is_temporary || $hasDailyChange;
+    $habitual = $record->habitualSchedule;
+    $isHabitual = $habitual?->active && ! $record->is_temporary && ! $hasDailyChange
+        && (int) $habitual->schedules_id === (int) $record->schedules_id;
+    $habitualLabel = 'Lugar habitual';
+    if ($habitual?->attendance_mode && $habitual->dialyzer_use) {
+        $habitualLabel .= ': '.($habitual->attendance_mode === 'private' ? 'Particular' : 'Con derechohabiencia')
+            .' · '.($habitual->dialyzer_use === 'reusable' ? 'Reutilizable' : 'Desechable');
+    }
+    $usesNipro = match ($record->dialyzer_use) {
+        'disposable' => true,
+        'reusable' => false,
+        default => $record->uses_nipro,
+    };
+    $insuranceColor = match ($record->attendance_mode === 'private' ? null : $record->patient->insurance) {
+        'IMSS' => '#FF0000',
+        'ISAPEG' => '#0070C0',
+        default => null,
+    };
 @endphp
 
-<div class="schedule-patient-card border rounded bg-white p-1 mb-1"
+<div class="schedule-patient-card border rounded p-1 mb-1 {{ $usesNipro ? '' : 'bg-white' }}"
+     @if ($usesNipro) style="background-color: #FFC000;" @endif
      data-record-id="{{ $record->id }}"
      data-patient-id="{{ $record->patient_id }}"
      data-vascular-access="{{ $record->vascular_access }}"
      data-habitual-machine-id="{{ $habitualMachineId }}"
+     data-habitual-shift-id="{{ $habitual?->active ? $habitual->schedules_id : '' }}"
      data-temporary="{{ $record->is_temporary ? '1' : '0' }}"
      draggable="{{ $canEdit ? 'true' : 'false' }}">
     <div class="d-flex align-items-start justify-content-between gap-1">
         <div class="lh-sm">
-            <strong>{{ $record->patient->expedient_number }}</strong><br>
-            {{ trim($record->patient->name.' '.$record->patient->last_name.' '.$record->patient->last_name_two) }}@if($vascularAccessMark) <strong>({{ $vascularAccessMark }})</strong>@endif
+            <span @if ($insuranceColor) style="color: {{ $insuranceColor }};" @endif>
+                <strong>{{ $record->patient->expedient_number }}</strong><br>
+                {{ trim($record->patient->name.' '.$record->patient->last_name.' '.$record->patient->last_name_two) }}@if($vascularAccessMark) <strong>({{ $vascularAccessMark }})</strong>@endif
+            </span>
+            @if ($record->attendance_mode)
+                <span class="badge bg-light text-dark border">{{ $record->attendance_mode === 'private' ? 'Particular' : 'Con derechohabiencia' }}</span>
+            @endif
+            @if ($record->dialyzer_use)
+                <span class="badge bg-light text-dark border">{{ $record->dialyzer_use === 'reusable' ? 'Reutilizable' : 'Desechable' }}</span>
+            @endif
             <span class="schedule-status-badges">
+                <span class="badge bg-success schedule-habitual-badge {{ $isHabitual ? '' : 'd-none' }}"
+                      title="{{ $habitualLabel }}" aria-label="{{ $habitualLabel }}">✓ Habitual</span>
                 <span class="badge bg-info text-dark schedule-temporary-badge {{ $record->is_temporary ? '' : 'd-none' }}">Temporal</span>
                 <span class="badge bg-secondary schedule-daily-change-badge {{ $hasDailyChange ? '' : 'd-none' }}">Cambio del día</span>
             </span>

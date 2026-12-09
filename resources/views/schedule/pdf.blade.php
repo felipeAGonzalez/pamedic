@@ -135,7 +135,11 @@
                                 'ISAPEG' => 'text-isapeg',
                                 default  => '',
                             };
-                            $niproClass = isset($niproPatientIds[$slot->patient_id]) ? 'bg-nipro' : '';
+                            $niproClass = match ($slot->dialyzer_use) {
+                                'disposable' => 'bg-nipro',
+                                'reusable' => '',
+                                default => isset($niproPatientIds[$slot->patient_id]) ? 'bg-nipro' : '',
+                            };
                         @endphp
                         <td class="td-ec {{ $colorClass }} {{ $niproClass }}">{{ substr($slot->patient->expedient_number ?? '', -4) }}</td>
                         <td class="td-paciente {{ $colorClass }} {{ $niproClass }}">

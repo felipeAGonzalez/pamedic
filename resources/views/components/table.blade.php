@@ -23,7 +23,7 @@ $nombresDias = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 
 @foreach($machines as $machine)
 <tr>
-    <td class="text-center">
+    <td class="text-center" @if ($machine->id == 15) style="--bs-table-bg: #BDD7EE; background-color: #BDD7EE;" @endif>
         <strong>{{ $machine->machine_number }}</strong>
     </td>
 
@@ -35,7 +35,7 @@ $nombresDias = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
         @endphp
 
         <td class="schedule-cell p-1"
-            style="font-size:12px; min-width:165px; min-height:55px;"
+            style="font-size:12px; min-width:165px; min-height:55px; @if ($machine->id == 15) --bs-table-bg: #BDD7EE; background-color: #BDD7EE; @endif"
             data-schedule-id="{{ $scheduleId }}"
             data-date="{{ $dates[$dia] }}"
             data-machine-id="{{ $machine->id }}"

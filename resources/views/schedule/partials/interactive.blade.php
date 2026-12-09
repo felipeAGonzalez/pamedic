@@ -133,6 +133,9 @@
                 const habitualMachineId = card.dataset.habitualMachineId;
                 const isTemporary = card.dataset.temporary === '1';
                 const hasDailyChange = habitualMachineId !== '' && habitualMachineId !== String(machineId);
+                const isHabitual = ! isTemporary && ! hasDailyChange && habitualMachineId !== ''
+                    && card.dataset.habitualShiftId === card.closest('.schedule-cell')?.dataset.scheduleId;
+                card.querySelector('.schedule-habitual-badge')?.classList.toggle('d-none', ! isHabitual);
                 card.querySelector('.schedule-temporary-badge')?.classList.toggle('d-none', ! isTemporary);
                 card.querySelector('.schedule-daily-change-badge')?.classList.toggle('d-none', ! hasDailyChange);
                 card.querySelector('.schedule-habitual-form')?.classList.toggle('d-none', ! isTemporary && ! hasDailyChange);
@@ -375,6 +378,7 @@
                         const card = document.querySelector('[data-record-id="' + record.id + '"]');
                         if (! card) return;
                         card.dataset.habitualMachineId = String(record.habitual_machine_id);
+                        card.dataset.habitualShiftId = card.closest('.schedule-cell').dataset.scheduleId;
                         card.dataset.temporary = '0';
                         updateCardScheduleState(card, card.closest('.schedule-cell').dataset.machineId);
                     });

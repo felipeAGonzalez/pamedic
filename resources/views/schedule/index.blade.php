@@ -110,6 +110,13 @@
         </span>
     </div>
 
+    <div class="d-flex flex-wrap justify-content-center gap-2 mb-3 small" aria-label="Claves de color del horario">
+        <strong style="color: #0070C0;">■ ISAPEG</strong>
+        <strong style="color: #FF0000;">■ IMSS</strong>
+        <strong class="px-2" style="background-color: #FFC000;">NIPRO</strong>
+        <strong class="px-2" style="background-color: #BDD7EE;">Máquina 5008</strong>
+    </div>
+
     <x-table title="PRIMER TURNO 6:00 - 9:30" :shiftData="$agenda[1]" :machines="$machines" :dates="$dates" :scheduleId="1" :canEdit="$canEdit" />
     <x-table title="SEGUNDO TURNO 10:00 - 13:30" :shiftData="$agenda[2]" :machines="$machines" :dates="$dates" :scheduleId="2" :canEdit="$canEdit" />
     <x-table title="TERCER TURNO 14:00 - 17:30" :shiftData="$agenda[3]" :machines="$machines" :dates="$dates" :scheduleId="3" :canEdit="$canEdit" />

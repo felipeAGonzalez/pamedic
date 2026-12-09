@@ -63,6 +63,7 @@ class ScheduleController extends Controller
             ->get();
         $vascularAccessCounts = $this->attachVascularAccess($registros);
         $vascularAccessCountsByDate = $this->vascularAccessCountsByDate($registros, $dates);
+        $this->attachNiproIndicator($registros);
 
         $agenda = [
             1 => $this->emptyWeek(),
@@ -123,20 +124,7 @@ class ScheduleController extends Controller
             ->get();
         $vascularAccessCounts = $this->attachVascularAccess($registros);
 
-        $patientIds = $registros->pluck('patient_id')->unique();
-
-        $niproPatientIds = DialysisPrescription::whereIn('patient_id', $patientIds)
-            ->where('history', 1)
-            ->whereIn('id', function ($q) use ($patientIds) {
-                $q->selectRaw('MAX(id)')
-                    ->from('dialysis_prescription')
-                    ->whereIn('patient_id', $patientIds)
-                    ->where('history', 1)
-                    ->groupBy('patient_id');
-            })
-            ->whereIn('type_dialyzer', ['F6ELISIO21H', 'F6ELISIO19H'])
-            ->pluck('patient_id')
-            ->flip();
+        $niproPatientIds = $this->niproPatientIds($registros);
 
         $agenda = [
             1 => $this->emptyWeek(),
@@ -331,6 +319,7 @@ class ScheduleController extends Controller
 
             $record->load(['patient', 'habitualSchedule']);
             $this->attachVascularAccess(collect([$record]));
+            $this->attachNiproIndicator(collect([$record]));
 
             return response()->json([
                 'message' => 'Paciente agregado al horario correctamente.',
@@ -390,6 +379,7 @@ class ScheduleController extends Controller
         if ($request->expectsJson()) {
             $record->load(['patient', 'habitualSchedule']);
             $this->attachVascularAccess(collect([$record]));
+            $this->attachNiproIndicator(collect([$record]));
 
             return response()->json([
                 'message' => $message,
@@ -478,6 +468,29 @@ class ScheduleController extends Controller
         }
 
         return back()->with('success', "Horario habitual establecido con {$created} lugares.");
+    }
+
+    private function attachNiproIndicator($records): void
+    {
+        $niproPatientIds = $this->niproPatientIds($records);
+        $records->each(fn ($record) => $record->setAttribute('uses_nipro', $niproPatientIds->has($record->patient_id)));
+    }
+
+    private function niproPatientIds($records)
+    {
+        $patientIds = $records->pluck('patient_id')->unique();
+
+        return DialysisPrescription::whereIn('patient_id', $patientIds)
+            ->where('history', 1)
+            ->whereIn('id', function ($query) use ($patientIds) {
+                $query->selectRaw('MAX(id)')
+                    ->from('dialysis_prescription')
+                    ->whereIn('patient_id', $patientIds)
+                    ->where('history', 1)
+                    ->groupBy('patient_id');
+            })
+            ->whereIn('type_dialyzer', ['F6ELISIO21H', 'F6ELISIO19H'])
+            ->pluck('patient_id')->flip();
     }
 
     private function attachVascularAccess($records): array

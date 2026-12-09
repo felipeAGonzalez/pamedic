@@ -547,6 +547,9 @@ class ScheduleInteractiveTest extends TestCase
         $response = $this->patchJson($url, $exception)->assertOk()
             ->assertJsonPath('message', 'Preferencias de la cita guardadas correctamente.');
         $this->assertStringContainsString('data-record-id="'.$record->id.'"', $response->json('html'));
+        $this->assertStringContainsString('background-color: #FFC000;', $response->json('html'));
+        $this->assertStringContainsString('schedule-habitual-badge "', $response->json('html'));
+        $this->assertStringContainsString('Lugar habitual: Con derechohabiencia · Reutilizable', $response->json('html'));
 
         $this->assertDatabaseHas('schedules_patient', ['id' => $record->id] + $exception);
         $this->assertDatabaseHas('patient_schedule_slots', ['patient_id' => $patient->id] + $habitual);
